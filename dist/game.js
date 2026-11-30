@@ -926,9 +926,10 @@ function showRoundReview(answers) {
 function showResults() {
   const line = node("div", String(score), "bigscore");
   line.append(node("small", " / 100 分"));
-  const season = scoringVersion === 2 ? "five-second" : mode;
+  const season = mode;
+  const hasRanking = scoringVersion !== 2;
   const base = "共 " + roundSize + " 题，答对 " + correctCount + " 题。";
-  const details = node("p", base + "正在读取个人排名…");
+  const details = node("p", base + (hasRanking ? "正在读取个人排名…" : "本局已提交。"));
   const shareStatus = node("p", null, "sharemsg");
   shareStatus.hidden = true;
   shareStatus.setAttribute("role", "status");
@@ -944,6 +945,7 @@ function showResults() {
   parts.push(shareStatus, share, action("再来一局", () => { closeDialog(); begin(); }));
   parts.push(action(artistStation() ? "查看" + modes[mode].board : isTimed() ? "查看排行榜" : "查看热歌榜", () => showBoard(season)));
   const version = showDialog(modeLabel() + "成绩", ...parts);
+  if (!hasRanking) return;
   api("board?season=" + season).then(board => {
     if (version !== modalVersion || !modal.open) return;
     const mine = board.mine;
@@ -974,8 +976,8 @@ function showBoard(season = "ranked") {
   const version = showDialog("排行榜", tabs, ranges, status, content);
   let requestId = 0;
   let range = "ranked";
-  const choices = [...Object.entries(modes).map(([key, config]) => [key, config.board]), ["five-second", "历史榜"]].map(([key, label]) => {
-    const button = action(label, () => loadBoard(key));
+  const choices = Object.entries(modes).map(([key, config]) => {
+    const button = action(config.board, () => loadBoard(key));
     tabs.append(button);
     return { key, button };
   });
@@ -1002,10 +1004,9 @@ function showBoard(season = "ranked") {
         const date = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric" });
         content.append(node("p", `${date.format(board.weekStart)}–${date.format(board.weekEnd - 1)} · 北京时间周一换榜`));
       }
-      if (key === "five-second") content.append(node("p", "采用前 5 秒答对得 10 分规则的历史成绩。"));
       if (board.mine) content.append(node("p", "我的最高分 " + board.mine.score + " 分 · 第 " + board.mine.rank + " 名", "boardMine"));
       if (!board.rows.length) {
-        const message = key === "five-second" ? "历史榜暂无成绩。" : boardKey === "weekly" ? "本周暂无成绩，完成一局积分挑战即可上榜。" : "完成一局挑战即可上榜。";
+        const message = boardKey === "weekly" ? "本周暂无成绩，完成一局积分挑战即可上榜。" : "完成一局挑战即可上榜。";
         content.append(node("p", message));
         return;
       }
