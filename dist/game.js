@@ -279,6 +279,7 @@ function showHome() {
   $("startCta").hidden = false;
   $("startCta").disabled = false;
   $("transportRow").hidden = true;
+  $("abandonBtn").hidden = true;
   $("choiceEyebrowText").textContent = "玩法";
   $("choiceTag").textContent = "计分";
   document.querySelector(".choices h3").textContent = "计分规则";
@@ -313,7 +314,7 @@ function notifyError(message, retry) {
 }
 
 function chooseMode(target) {
-  if (mode === target) return;
+  if (mode === target || phase === "abandoning") return;
   function switchNow() {
     closeDialog();
     reset();
@@ -394,6 +395,7 @@ function showQuestion(q) {
   document.body.classList.add("in-game");
   $("startCta").hidden = true;
   $("transportRow").hidden = false;
+  $("abandonBtn").hidden = false;
   $("choiceEyebrowText").textContent = "猜歌";
   $("choiceTag").textContent = "四选一";
   document.querySelector(".choices h3").textContent = "这是哪首歌？";
@@ -686,6 +688,7 @@ async function settle() {
 
 function finalAnswer(result) {
   currentResult = result;
+  $("abandonBtn").hidden = result.done;
   activeAnswer = null;
   phase = "review";
   score = result.score;
@@ -1072,17 +1075,46 @@ function showHelp() {
 }
 
 function canOpenUtility() {
-  return !(isTimed() && ["starting", "scheduled", "live", "submitting", "submitRetry"].includes(phase));
+  return phase !== "abandoning" && !(isTimed() && ["starting", "scheduled", "live", "submitting", "submitRetry"].includes(phase));
 }
 
 function openUtility(open) {
   if (!canOpenUtility()) {
-    $("feedback").textContent = "答题中不能打开其他页面，先完成本题。";
+    if (phase !== "abandoning") $("feedback").textContent = "答题中不能打开其他页面，先完成本题。";
     return;
   }
   open();
 }
 
+function abandonRound() {
+  const round = question?.round;
+  if (!round || currentResult?.done || phase === "finished") return;
+
+  reset();
+  $("abandonBtn").hidden = true;
+  buttons().forEach(button => button.disabled = true);
+  skipControl("", true);
+  const token = generation;
+  async function submitAbandon() {
+    phase = "abandoning";
+    playControl("正在结束本局…", "clock", true);
+    $("status").textContent = "结束中";
+    $("feedback").textContent = "正在结束本局。";
+    try {
+      const result = await api("abandon", { round }, controller.signal);
+      if (token !== generation) return;
+      showHome();
+      phase = "home";
+      $("feedback").textContent = result.abandoned ? "已放弃本局，可以开始新的一局。" : "本局已结束，可以开始新的一局。";
+      $("startCta").focus({ preventScroll: true });
+    } catch {
+      if (token === generation) notifyError("未能结束本局，请重试。", submitAbandon);
+    }
+  }
+  submitAbandon();
+}
+
+$("abandonBtn").onclick = abandonRound;
 $("playBtn").onclick = () => {
   switch (phase) {
     case "home": begin(); break;

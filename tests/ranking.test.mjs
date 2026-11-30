@@ -327,3 +327,67 @@ for(const station of artistStations) test(station+" rounds use their own songs a
     assert.deepEqual((await send("round",{mode:"hot"})).data,hot);
   } finally {Date.now=realNow;}
 });
+
+test("abandoning a round prevents a concurrent final answer from entering the rankings", {timeout:5000}, async()=>{
+  const local=localDb(":memory:");
+  let beforeBatch;
+  const DB={...local,async batch(queries){
+    if(beforeBatch) await beforeBatch();
+    return local.batch(queries);
+  }};
+  const api=createApi(Array.from({length:15},(_,i)=>({name:"Song "+i,id:i+1,offset:3,hot:true})));
+  const origin="https://quiz.example";
+  const realNow=Date.now;
+  let now=realNow();
+  Date.now=()=>now;
+  async function send(path,body,cookie=""){
+    const response=await api(new Request(origin+"/api/"+path,{method:body?"POST":"GET",
+      headers:{Origin:origin,Cookie:cookie,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined}),{DB});
+    return {status:response.status,data:await response.json(),cookie:response.headers.get("Set-Cookie")?.split(";")[0]};
+  }
+  try{
+    const owner=(await send("join",{nickname:"Owner"})).cookie;
+    const other=(await send("join",{nickname:"Other"})).cookie;
+    const {round}=(await send("round",{},owner)).data;
+    const hot=(await send("round",{mode:"hot"},owner)).data.round;
+    assert.equal((await send("abandon",{round})).status,401);
+    await send("abandon",{round},other);
+    assert.equal((await send("round",{},owner)).data.round,round);
+
+    const tracks=JSON.parse(local.prepare("SELECT questions FROM games WHERE id=?").bind(round).first().questions);
+    for(const track of tracks.slice(0,9)){
+      track.start=now;
+      track.result={earned:10,elapsedMs:100,choice:track.choices.indexOf(track.name),outcome:"correct"};
+    }
+    local.prepare("UPDATE games SET cursor=9,score=90,hits=9,questions=? WHERE id=?").bind(JSON.stringify(tracks),round).run();
+    const question={round,index:9};
+    const start=(await send("start",question,owner)).data;
+    assert.ok(start.startAt);
+    now=start.startAt+100;
+    let continueAnswer;
+    const blocked=new Promise(resolve=>{continueAnswer=resolve;});
+    let answerReachedBatch;
+    const reachedBatch=new Promise(resolve=>{answerReachedBatch=resolve;});
+    beforeBatch=()=>{
+      answerReachedBatch();
+      return blocked;
+    };
+    const answer=send("answer",{...question,choice:start.choices.indexOf(tracks[9].name)},owner);
+    await reachedBatch;
+    assert.deepEqual((await send("abandon",{round},owner)).data,{abandoned:true});
+    beforeBatch=null;
+    continueAnswer();
+    assert.equal((await answer).status,409);
+    assert.deepEqual((await send("abandon",{round},owner)).data,{abandoned:true});
+    assert.equal((await send("board?season=ranked",null,owner)).data.mine,null);
+    assert.equal((await send("board?season=weekly",null,owner)).data.mine,null);
+
+    const fresh=(await send("round",{},owner)).data;
+    assert.notEqual(fresh.round,round);
+    assert.equal(fresh.index,0);
+    assert.equal(fresh.score,0);
+    await send("abandon",{round},owner);
+    assert.equal((await send("round",{},owner)).data.round,fresh.round);
+    assert.equal((await send("round",{mode:"hot"},owner)).data.round,hot);
+  } finally {Date.now=realNow;}
+});

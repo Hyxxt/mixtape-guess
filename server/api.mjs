@@ -1,4 +1,5 @@
 const ROUND_SIZE = 10;
+const ABANDONED = 2;
 const LIVE_MS = 2 * 60 * 60 * 1000;
 const POINTS_VERSION = 1;
 const FIVE_SECOND_VERSION = 2;
@@ -233,6 +234,18 @@ export function createApi(catalog, jayCatalog=[], xueCatalog=[], shanCatalog=[])
           }
         }
         return json({ok:true});
+      }
+      if(post && path==="abandon"){
+        const {round}=body;
+        if(typeof round!=="string" || !round) fail(400,"局号有误。");
+        const ended=await run("UPDATE games SET finished=?,updated=?,version=version+1 WHERE id=? AND owner=? AND finished=0",
+          ABANDONED,Date.now(),round,player);
+        if(ended.meta.changes){
+          timing.delete(round);
+          return json({abandoned:true});
+        }
+        const row=await first("SELECT finished FROM games WHERE id=? AND owner=?",round,player);
+        return json({abandoned:row?.finished!==1});
       }
       if(post && path==="round"){
         const mode=body.mode ?? "ranked";
