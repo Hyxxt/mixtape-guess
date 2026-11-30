@@ -9,10 +9,12 @@ const roundSize = 10;
 const modes = {
   ranked: { label: "积分模式", start: "开始积分挑战", count: "total", hint: "听十秒陈奕迅原唱，猜得越快，得分越高。", mystery: "十秒猜歌挑战", board: "积分榜" },
   hot: { label: "热歌模式", start: "开始热歌挑战", count: "hot", hint: "从陈奕迅代表热歌中抽 10 首，可暂停、重听。", mystery: "陈奕迅热门歌曲", board: "热歌榜" },
-  jay: { label: "周杰伦专区", start: "开始周杰伦挑战", count: "jay", hint: "听十秒周杰伦原唱，从四个歌名中选出答案。", mystery: "周杰伦猜歌挑战", board: "周杰伦榜" }
+  jay: { label: "周杰伦专区", start: "开始周杰伦挑战", count: "jay", hint: "听十秒周杰伦原唱，从四个歌名中选出答案。", mystery: "周杰伦猜歌挑战", board: "周杰伦榜" },
+  xue: { label: "薛之谦专区", start: "开始薛之谦挑战", count: "xue", hint: "听十秒薛之谦原唱，从四个歌名中选出答案。", mystery: "薛之谦猜歌挑战", board: "薛之谦榜" }
 };
 
-let mode = new URLSearchParams(location.search).get("mode") === "jay" ? "jay" : "ranked";
+const requestedMode = new URLSearchParams(location.search).get("mode");
+let mode = ["jay", "xue"].includes(requestedMode) ? requestedMode : "ranked";
 let phase = "home", nickname = "", question = null, clip = null;
 let score = 0, correctCount = 0, streak = 0, picked = null, progress = 0, startedAt = 0;
 let timer, rafId = 0, barIndex = 0, generation = 0, nextPrepared = null, controller = new AbortController();
@@ -24,7 +26,7 @@ let reviewPlayback;
 const reviewDuration = 2400;
 const autoAdvanceEnabled = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const isTimed = () => mode !== "hot";
-const isJay = () => mode === "jay";
+const artistStation = () => mode === "jay" || mode === "xue";
 const buttons = () => [...$("options").querySelectorAll("button")];
 const modeLabel = () => modes[mode].label;
 
@@ -245,14 +247,16 @@ function setModeUI() {
     $(id).classList.toggle("active", mode === id);
     $(id).setAttribute("aria-pressed", String(mode === id));
   }
-  const artist = isJay() ? "周杰伦" : "陈奕迅";
-  document.body.classList.toggle("station-jay", isJay());
-  $("headline").textContent = isJay() ? modeLabel() : artist + "专场";
+  const artist = mode === "xue" ? "薛之谦" : mode === "jay" ? "周杰伦" : "陈奕迅";
+  document.body.classList.toggle("station-jay", mode === "jay");
+  document.body.classList.toggle("station-xue", mode === "xue");
+  $("appleSource").href = mode === "xue" ? "https://music.apple.com/us/artist/160809474" : "https://music.apple.com/cn/artist/jay-chou/300117743";
+  $("headline").textContent = artistStation() ? modeLabel() : artist + "专场";
   $("stationEdition").textContent = artist + " · 原唱专场";
   $("stationSticker").textContent = artist + " FM";
   $("stationFooter").replaceChildren(artist + "电台 ", node("b", "✳"));
-  $("deezerSource").hidden = isJay();
-  $("appleSource").hidden = !isJay();
+  $("deezerSource").hidden = artistStation();
+  $("appleSource").hidden = !artistStation();
   $("modeTitle").textContent = modeLabel();
   $("heroTagline").textContent = modes[mode].hint;
   $("startCta").textContent = startLabel();
@@ -310,7 +314,7 @@ function chooseMode(target) {
     reset();
     mode = target;
     const url = new URL(location.href);
-    if (isJay()) url.searchParams.set("mode", "jay");
+    if (artistStation()) url.searchParams.set("mode", mode);
     else url.searchParams.delete("mode");
     if (url.href !== location.href) window.history.replaceState(null, "", url);
     showHome();
@@ -802,12 +806,12 @@ function copyText(text) {
 }
 
 async function shareResult(status) {
-  const url = location.origin + (isJay() ? "/?mode=jay" : "/");
+  const url = location.origin + (artistStation() ? "/?mode=" + mode : "/");
   const text = shareSummary(url);
   status.hidden = false;
   try {
     if (navigator.share) {
-      await navigator.share({ title: "猜歌电台 · " + (isJay() ? "周杰伦专区" : "陈奕迅专场"), text, url });
+      await navigator.share({ title: "猜歌电台 · " + (artistStation() ? modeLabel() : "陈奕迅专场"), text, url });
       status.textContent = "已打开分享面板。";
       return;
     }
@@ -938,7 +942,7 @@ function showResults() {
     parts.push(action("逐题成绩单", () => showRoundReview(answers)));
   }
   parts.push(shareStatus, share, action("再来一局", () => { closeDialog(); begin(); }));
-  parts.push(action(isJay() ? "查看周杰伦榜" : isTimed() ? "查看排行榜" : "查看热歌榜", () => showBoard(season)));
+  parts.push(action(artistStation() ? "查看" + modes[mode].board : isTimed() ? "查看排行榜" : "查看热歌榜", () => showBoard(season)));
   const version = showDialog(modeLabel() + "成绩", ...parts);
   api("board?season=" + season).then(board => {
     if (version !== modalVersion || !modal.open) return;
@@ -1024,14 +1028,14 @@ async function showHistory() {
   const version = showDialog("我的战绩", container);
   const blocks = [];
   try {
-    const board = await api(isJay() ? "board?season=jay" : "board");
+    const board = await api(artistStation() ? "board?season=" + mode : "board");
     if (version !== modalVersion || !modal.open) return;
     if (board.mine) {
       const best = node("div", null, "logrow");
-      best.append(node("span", isJay() ? "周杰伦专区最高" : "积分模式最高"), node("strong", board.mine.score + " 分"), node("b", "第 " + board.mine.rank + " 名"));
+      best.append(node("span", artistStation() ? modeLabel() + "最高" : "积分模式最高"), node("strong", board.mine.score + " 分"), node("b", "第 " + board.mine.rank + " 名"));
       blocks.push(best);
     } else {
-      blocks.push(node("p", isJay() ? "完成一局周杰伦挑战即可上榜。" : "完成一局积分挑战即可上榜。"));
+      blocks.push(node("p", artistStation() ? "完成一局" + modeLabel() + "挑战即可上榜。" : "完成一局积分挑战即可上榜。"));
     }
   } catch {
     if (version !== modalVersion || !modal.open) return;
@@ -1056,7 +1060,7 @@ function showHelp() {
     "玩法说明",
     node("p", "积分模式每局 10 题，每题限时 10 秒。前 1 秒答对得 10 分，第 2 到 10 秒答对依次得 9 到 1 分。答错、放弃和超时均为 0 分。"),
     node("p", "热歌模式每局 10 首。前 2 秒答对得 10 分，第 3 秒得 9 分，之后每过一秒少 1 分，答对最低得 1 分。暂停和重听期间会继续计时，完赛后用参赛昵称登记热歌榜成绩。"),
-    node("p", "周杰伦专区从周杰伦曲库抽 10 首，沿用积分模式的计分规则，成绩记入周杰伦榜。"),
+    node("p", "歌手专区从对应歌手曲库抽 10 首，按积分模式计分，成绩记入该歌手的排行榜。"),
     node("p", "按 1–4 或 A–D 选答案，空格播放、暂停或重听，Enter 进下一题。")
   );
 }
@@ -1091,8 +1095,9 @@ $("skipBtn").onclick = () => {
 };
 $("ranked").onclick = () => chooseMode("ranked");
 $("hot").onclick = () => chooseMode("hot");
+$("xue").onclick = () => chooseMode("xue");
 $("jay").onclick = () => chooseMode("jay");
-$("board").onclick = () => openUtility(() => showBoard(isJay() ? "jay" : "ranked"));
+$("board").onclick = () => openUtility(() => showBoard(artistStation() ? mode : "ranked"));
 $("history").onclick = () => openUtility(showHistory);
 $("profile").onclick = () => openUtility(() => profileForm());
 $("helpBtn").onclick = () => openUtility(showHelp);

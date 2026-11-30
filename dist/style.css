@@ -7,6 +7,8 @@
 .hero .sticker{background:var(--lime)}
 .hero .tags span{background:#f2ebff}
 .hero h1{letter-spacing:-2px}
+.station-xue .hero{background:#f4c9cf}
+.station-xue .hero .sticker,.station-xue .hero .tags span{background:#fff1ee}
 .station-jay .hero{background:#c6e6fb}
 .station-jay .hero .edition{color:#d5efff}
 .station-jay .hero .tags span,.station-jay .hero .sticker{background:#e8f6ff}
@@ -76,7 +78,7 @@ button { touch-action: manipulation; }
   .sectionicon { width: 26px; height: 26px; }
   .sectionicon svg { width: 17px; height: 17px; }
   .modeSwitch {
-    grid-area: mode; display: grid; grid-template-columns: repeat(3, minmax(0,1fr));
+    grid-area: mode; display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
     margin: 0; padding: 2px; border: 1px solid #a1a399; background: #eceee6; border-radius: 10px;
   }
   .modeSwitch button { min-height: 44px; border-radius: 7px; padding: 4px 10px; font-size: 15px; background: transparent; }
@@ -198,7 +200,7 @@ button { touch-action: manipulation; }
 .boardright{display:flex;align-items:baseline;gap:8px;flex:none}
 .boardright small{font:600 11px var(--mono);color:#73766b}
 .boardright strong{white-space:nowrap}
-.boardTabs{display:flex;gap:8px;margin-top:6px}
+.boardTabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .boardTabs button{background:#fffefa}
 .boardTabs button{min-width:0;padding:5px 3px;font-size:14px}
 .boardTabs button[aria-pressed=true]{background:var(--lilac)}

@@ -43,6 +43,13 @@
       "when": 1795881999831,
       "tag": "0005_jay_leaderboard",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796023378038,
+      "tag": "0006_xue_leaderboard",
+      "breakpoints": true
     }
   ]
 }

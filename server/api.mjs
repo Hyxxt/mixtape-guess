@@ -4,6 +4,7 @@ const POINTS_VERSION = 1;
 const FIVE_SECOND_VERSION = 2;
 const HOT_VERSION = 3;
 const JAY_VERSION = 4;
+const XUE_VERSION = 5;
 const SCORE_STEP_MS = 1000;
 const MAX_QUESTION_SCORE = 10;
 const MAX_NETWORK_CREDIT_MS = 200;
@@ -16,7 +17,7 @@ const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const COOKIE = "eason_player_v1";
 const previewCache = new Map();
 const previewPending = new Map();
-const usesCompetitiveScoring = version => version===POINTS_VERSION || version===JAY_VERSION;
+const usesCompetitiveScoring = version => version===POINTS_VERSION || version===JAY_VERSION || version===XUE_VERSION;
 class Problem extends Error {
   constructor(status, message) {super(message); this.status = status;}
 }
@@ -107,6 +108,7 @@ async function preview(id) {
 }
 function scoreTable(version) {
   if(version===HOT_VERSION) return "hot_best";
+  if(version===XUE_VERSION) return "xue_best";
   if(version===JAY_VERSION) return "jay_best";
   return version===FIVE_SECOND_VERSION ? "points_best" : "best";
 }
@@ -147,15 +149,16 @@ function trackVisit(db, request) {
   } catch {}
 }
 
-export function createApi(catalog, jayCatalog=[]) {
+export function createApi(catalog, jayCatalog=[], xueCatalog=[]) {
   const byId=new Map(catalog.map(s=>[s.id,s]));
-  const jayById=new Map(jayCatalog.map(s=>[s.id,s]));
+  const appleById=new Map([...jayCatalog,...xueCatalog].map(s=>[s.id,s]));
   const modes=new Map([
     ["ranked",{pool:catalog,scoringVersion:POINTS_VERSION}],
     ["hot",{pool:catalog.filter(song=>song.hot===true),scoringVersion:HOT_VERSION}],
-    ["jay",{pool:jayCatalog,scoringVersion:JAY_VERSION}]
+    ["jay",{pool:jayCatalog,scoringVersion:JAY_VERSION}],
+    ["xue",{pool:xueCatalog,scoringVersion:XUE_VERSION}]
   ]);
-  const playablePreview=id=>jayById.get(id)?.previewUrl ?? preview(id);
+  const playablePreview=id=>appleById.get(id)?.previewUrl ?? preview(id);
   const timing=new Map();
   return async function api(request, env) {
     const arrival=Date.now();
@@ -198,7 +201,7 @@ export function createApi(catalog, jayCatalog=[]) {
       }
       if(!post && path==="preview"){
         const id=Number(url.searchParams.get("id"));
-        if(!byId.has(id) && !jayById.has(id)) fail(404,"曲目不存在。");
+        if(!byId.has(id) && !appleById.has(id)) fail(404,"曲目不存在。");
         return json({url:await playablePreview(id)});
       }
       if(post && path==="join"){
@@ -306,7 +309,7 @@ export function createApi(catalog, jayCatalog=[]) {
           if(insertBest){
             result.details=roundDetails(questions,row.scoring_version);
             for(const detail of result.details){
-              const song=jayById.get(detail.trackId);
+              const song=appleById.get(detail.trackId);
               if(song) detail.songUrl="https://music.apple.com/tw/album/"+song.albumId+"?i="+song.id;
             }
           }

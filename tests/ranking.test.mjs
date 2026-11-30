@@ -268,13 +268,15 @@ test("hot rounds share player nicknames and keep independent progress and rankin
   } finally {Date.now=originalTime;}
 });
 
-test("Jay rounds use their own songs and leaderboard with the competitive timing rules",async()=>{
+for(const station of ["jay","xue"]) test(station+" rounds use their own songs and leaderboard with the competitive timing rules",async()=>{
   const DB=localDb(":memory:");
   const eason=Array.from({length:15},(_,i)=>({name:"Song "+i,id:i+1,offset:3,hot:true}));
   const jay=JSON.parse(readFileSync(new URL("../db/jay-catalog.json",import.meta.url),"utf8"));
-  const byId=new Map(jay.map(song=>[song.id,song]));
-  const names=new Set(jay.map(song=>song.name));
-  const api=createApi(eason,jay);
+  const xue=JSON.parse(readFileSync(new URL("../db/xue-catalog.json",import.meta.url),"utf8"));
+  const songs=station==="jay"?jay:xue;
+  const byId=new Map(songs.map(song=>[song.id,song]));
+  const names=new Set(songs.map(song=>song.name));
+  const api=createApi(eason,jay,xue);
   const origin="https://quiz.example";
   let cookie="";
   const realNow=Date.now;
@@ -290,12 +292,12 @@ test("Jay rounds use their own songs and leaderboard with the competitive timing
     ({cookie}=await send("join",{nickname:"Jay Player"}));
     const ranked=(await send("round",{mode:"ranked"})).data;
     const hot=(await send("round",{mode:"hot"})).data;
-    const first=(await send("round",{mode:"jay"})).data;
+    const first=(await send("round",{mode:station})).data;
     assert.equal(new Set([first.round,ranked.round,hot.round]).size,3);
     const initial={round:first.round,index:0};
     const replaced=(await send("replace",initial)).data;
     assert.notEqual(replaced.previewPath,first.previewPath);
-    assert.deepEqual((await send("round",{mode:"jay"})).data,replaced);
+    assert.deepEqual((await send("round",{mode:station})).data,replaced);
     const questions=JSON.parse(DB.prepare("SELECT questions FROM games WHERE id=?").bind(first.round).first().questions);
     assert.equal(new Set(questions.map(q=>q.id)).size,10);
     assert.ok(questions.every(q=>byId.has(q.id) && q.choices.every(name=>names.has(name))));
@@ -315,8 +317,8 @@ test("Jay rounds use their own songs and leaderboard with the competitive timing
     assert.equal(result.score,91);
     assert.equal(result.details[1].msToNextPoint,200);
     assert.match(result.details[1].songUrl,/^https:\/\/music\.apple\.com\//);
-    assert.deepEqual((await send("board?season=jay")).data.rows,[{nickname:"Jay Player",correct:10,score:91,rank:1}]);
-    for(const season of ["ranked","hot","weekly","five-second"]){
+    assert.deepEqual((await send("board?season="+station)).data.rows,[{nickname:"Jay Player",correct:10,score:91,rank:1}]);
+    for(const season of ["ranked","hot","weekly","five-second",station==="jay"?"xue":"jay"]){
       assert.equal((await send("board?season="+season)).data.mine,null);
     }
     assert.deepEqual((await send("round",{mode:"ranked"})).data,ranked);
