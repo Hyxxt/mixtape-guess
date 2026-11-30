@@ -268,15 +268,16 @@ test("hot rounds share player nicknames and keep independent progress and rankin
   } finally {Date.now=originalTime;}
 });
 
-for(const station of ["jay","xue"]) test(station+" rounds use their own songs and leaderboard with the competitive timing rules",async()=>{
+const artistStations=["jay","xue","shan"];
+for(const station of artistStations) test(station+" rounds use their own songs and leaderboard with the competitive timing rules",async()=>{
   const DB=localDb(":memory:");
   const eason=Array.from({length:15},(_,i)=>({name:"Song "+i,id:i+1,offset:3,hot:true}));
-  const jay=JSON.parse(readFileSync(new URL("../db/jay-catalog.json",import.meta.url),"utf8"));
-  const xue=JSON.parse(readFileSync(new URL("../db/xue-catalog.json",import.meta.url),"utf8"));
-  const songs=station==="jay"?jay:xue;
+  const catalogs=Object.fromEntries(artistStations.map(key=>[key,
+    JSON.parse(readFileSync(new URL("../db/"+key+"-catalog.json",import.meta.url),"utf8"))]));
+  const songs=catalogs[station];
   const byId=new Map(songs.map(song=>[song.id,song]));
   const names=new Set(songs.map(song=>song.name));
-  const api=createApi(eason,jay,xue);
+  const api=createApi(eason,catalogs.jay,catalogs.xue,catalogs.shan);
   const origin="https://quiz.example";
   let cookie="";
   const realNow=Date.now;
@@ -289,7 +290,7 @@ for(const station of ["jay","xue"]) test(station+" rounds use their own songs an
     return {data:await response.json(),cookie:response.headers.get("Set-Cookie")?.split(";")[0]};
   }
   try{
-    ({cookie}=await send("join",{nickname:"Jay Player"}));
+    ({cookie}=await send("join",{nickname:"Artist Player"}));
     const ranked=(await send("round",{mode:"ranked"})).data;
     const hot=(await send("round",{mode:"hot"})).data;
     const first=(await send("round",{mode:station})).data;
@@ -313,12 +314,13 @@ for(const station of ["jay","xue"]) test(station+" rounds use their own songs an
       now=start.startAt+1200;
       result=(await send("answer",{...payload,choice:start.choices.indexOf(q.name)})).data;
       assert.equal(result.earned,index===0?10:9);
+      assert.equal(result.songUrl,"https://music.apple.com/tw/album/"+byId.get(q.id).albumId+"?i="+q.id);
     }
     assert.equal(result.score,91);
     assert.equal(result.details[1].msToNextPoint,200);
     assert.match(result.details[1].songUrl,/^https:\/\/music\.apple\.com\//);
-    assert.deepEqual((await send("board?season="+station)).data.rows,[{nickname:"Jay Player",correct:10,score:91,rank:1}]);
-    for(const season of ["ranked","hot","weekly","five-second",station==="jay"?"xue":"jay"]){
+    assert.deepEqual((await send("board?season="+station)).data.rows,[{nickname:"Artist Player",correct:10,score:91,rank:1}]);
+    for(const season of ["ranked","hot","weekly","five-second",...artistStations.filter(key=>key!==station)]){
       assert.equal((await send("board?season="+season)).data.mine,null);
     }
     assert.deepEqual((await send("round",{mode:"ranked"})).data,ranked);

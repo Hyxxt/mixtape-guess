@@ -9,6 +9,8 @@
 .hero h1{letter-spacing:-2px}
 .station-xue .hero{background:#f4c9cf}
 .station-xue .hero .sticker,.station-xue .hero .tags span{background:#fff1ee}
+.station-shan .hero{background:#bbdfdb}
+.station-shan .hero .sticker,.station-shan .hero .tags span{background:#eaf7f2}
 .station-jay .hero{background:#c6e6fb}
 .station-jay .hero .edition{color:#d5efff}
 .station-jay .hero .tags span,.station-jay .hero .sticker{background:#e8f6ff}
@@ -366,4 +368,12 @@ dialog[open] {
 @keyframes chosenWait {
   from { opacity: 1; }
   to { opacity: .72; }
+}
+
+@media(max-width:720px){
+  .modeSwitch #shan{grid-column:1 / -1}
+}
+@media(min-width:901px) and (max-width:1100px){
+  .sectionhead{flex-wrap:wrap;gap:10px}
+  .modeSwitch,#startCta{margin-left:0}
 }

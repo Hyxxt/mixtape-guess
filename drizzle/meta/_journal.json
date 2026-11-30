@@ -50,6 +50,13 @@
       "when": 1796023378038,
       "tag": "0006_xue_leaderboard",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796028673806,
+      "tag": "0007_shan_leaderboard",
+      "breakpoints": true
     }
   ]
 }

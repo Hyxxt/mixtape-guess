@@ -15,9 +15,10 @@ const catalog=JSON.parse(records["/catalog.json"][1]);
 const jayCatalog=JSON.parse(await readFile(join(root,"db","jay-catalog.json"),"utf8"));
 const xueCatalog=JSON.parse(await readFile(join(root,"db","xue-catalog.json"),"utf8"));
 if(catalog.length<10 || new Set(catalog.map(s=>s.name)).size!==catalog.length || new Set(catalog.map(s=>s.id)).size!==catalog.length) throw Error("Invalid song catalog");
-const allSongs=[...catalog,...jayCatalog,...xueCatalog];
+const shanCatalog=JSON.parse(await readFile(join(root,"db","shan-catalog.json"),"utf8"));
+const allSongs=[...catalog,...jayCatalog,...xueCatalog,...shanCatalog];
 if(new Set(allSongs.map(s=>s.id)).size!==allSongs.length) throw Error("Duplicate track IDs");
-for(const songs of [jayCatalog,xueCatalog]){
+for(const songs of [jayCatalog,xueCatalog,shanCatalog]){
   if(songs.length<10 || new Set(songs.map(s=>s.name)).size!==songs.length ||
   songs.some(song=>!Number.isSafeInteger(song.id) || !Number.isSafeInteger(song.albumId) ||
     !song.name || !Number.isFinite(song.offset) || song.offset<0 || song.offset>20 ||
@@ -28,13 +29,13 @@ if(hotCount<10) throw Error("Hot songs mode requires at least 10 tracks");
 const page=records["/index.html"];
 page[1]=page[1].replace(/(href|src)="(style\.css|game\.js|music\.js|boombox\.webp)(?:\?v=[^"]*)?"/g,
   (_,attribute,name)=>attribute+'="'+name+'?v='+records["/"+name][2]+'"')
-  .replace(/id="catalogCount" data-total="\d+" data-hot="\d+" data-jay="\d+" data-xue="\d+">\d+/,
-    `id="catalogCount" data-total="${catalog.length}" data-hot="${hotCount}" data-jay="${jayCatalog.length}" data-xue="${xueCatalog.length}">${catalog.length}`);
+  .replace(/id="catalogCount" data-total="\d+" data-hot="\d+" data-jay="\d+" data-xue="\d+" data-shan="\d+">\d+/,
+    `id="catalogCount" data-total="${catalog.length}" data-hot="${hotCount}" data-jay="${jayCatalog.length}" data-xue="${xueCatalog.length}" data-shan="${shanCatalog.length}">${catalog.length}`);
 page[2]=createHash("sha256").update(page[1]).digest("hex").slice(0,16);
 const worker=(await readFile(join(root,"server/api.mjs"),"utf8")).replace(/^export function /gm,"function ");
 const wrapper=`
 const assets=${JSON.stringify(records)};
-const api=createApi(JSON.parse(assets["/catalog.json"][1]),${JSON.stringify(jayCatalog)},${JSON.stringify(xueCatalog)});
+const api=createApi(JSON.parse(assets["/catalog.json"][1]),${JSON.stringify(jayCatalog)},${JSON.stringify(xueCatalog)},${JSON.stringify(shanCatalog)});
 export default {async fetch(request,env){
   const url=new URL(request.url),path=url.pathname;
   if(path.startsWith("/api/")) return api(request,env);
@@ -51,4 +52,4 @@ export default {async fetch(request,env){
 `;
 await mkdir(join(dist,"server"),{recursive:true});
 await writeFile(join(dist,"server/index.js"),worker+wrapper);
-console.log(`Built worker with ${catalog.length} Eason Chan and ${jayCatalog.length} Jay Chou tracks, plus ${xueCatalog.length} Joker Xue tracks.`);
+console.log(`Built worker with ${catalog.length} Eason Chan and ${jayCatalog.length} Jay Chou tracks, plus ${xueCatalog.length} Joker Xue tracks and ${shanCatalog.length} Shan Yichun tracks.`);

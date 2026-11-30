@@ -5,6 +5,7 @@ const FIVE_SECOND_VERSION = 2;
 const HOT_VERSION = 3;
 const JAY_VERSION = 4;
 const XUE_VERSION = 5;
+const SHAN_VERSION = 6;
 const SCORE_STEP_MS = 1000;
 const MAX_QUESTION_SCORE = 10;
 const MAX_NETWORK_CREDIT_MS = 200;
@@ -17,7 +18,7 @@ const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const COOKIE = "eason_player_v1";
 const previewCache = new Map();
 const previewPending = new Map();
-const usesCompetitiveScoring = version => version===POINTS_VERSION || version===JAY_VERSION || version===XUE_VERSION;
+const usesCompetitiveScoring = version => version===POINTS_VERSION || version===JAY_VERSION || version===XUE_VERSION || version===SHAN_VERSION;
 class Problem extends Error {
   constructor(status, message) {super(message); this.status = status;}
 }
@@ -110,6 +111,7 @@ function scoreTable(version) {
   if(version===HOT_VERSION) return "hot_best";
   if(version===XUE_VERSION) return "xue_best";
   if(version===JAY_VERSION) return "jay_best";
+  if(version===SHAN_VERSION) return "shan_best";
   return version===FIVE_SECOND_VERSION ? "points_best" : "best";
 }
 function shanghaiWeekStart(timestamp) {
@@ -149,16 +151,21 @@ function trackVisit(db, request) {
   } catch {}
 }
 
-export function createApi(catalog, jayCatalog=[], xueCatalog=[]) {
+export function createApi(catalog, jayCatalog=[], xueCatalog=[], shanCatalog=[]) {
   const byId=new Map(catalog.map(s=>[s.id,s]));
-  const appleById=new Map([...jayCatalog,...xueCatalog].map(s=>[s.id,s]));
+  const appleById=new Map([...jayCatalog,...xueCatalog,...shanCatalog].map(s=>[s.id,s]));
   const modes=new Map([
     ["ranked",{pool:catalog,scoringVersion:POINTS_VERSION}],
     ["hot",{pool:catalog.filter(song=>song.hot===true),scoringVersion:HOT_VERSION}],
     ["jay",{pool:jayCatalog,scoringVersion:JAY_VERSION}],
-    ["xue",{pool:xueCatalog,scoringVersion:XUE_VERSION}]
+    ["xue",{pool:xueCatalog,scoringVersion:XUE_VERSION}],
+    ["shan",{pool:shanCatalog,scoringVersion:SHAN_VERSION}]
   ]);
   const playablePreview=id=>appleById.get(id)?.previewUrl ?? preview(id);
+  const songUrl=id=>{
+    const song=appleById.get(id);
+    return song ? "https://music.apple.com/tw/album/"+song.albumId+"?i="+song.id : undefined;
+  };
   const timing=new Map();
   return async function api(request, env) {
     const arrival=Date.now();
@@ -303,14 +310,14 @@ export function createApi(catalog, jayCatalog=[], xueCatalog=[]) {
           row.cursor++;
           row.finished=Number(row.cursor===ROUND_SIZE);
           const next=row.finished ? null : view(row,questions[row.cursor]);
-          result=q.result={correctIndex,earned,score:row.score,correct:row.hits,done:!!row.finished,name:q.name,trackId:q.id,next,
+          result=q.result={correctIndex,earned,score:row.score,correct:row.hits,done:!!row.finished,name:q.name,trackId:q.id,songUrl:songUrl(q.id),next,
             elapsedMs,choice:body.choice,outcome,...(networkCreditMs>0 ? {networkCreditMs} : {})};
           insertBest=!!row.finished;
           if(insertBest){
             result.details=roundDetails(questions,row.scoring_version);
             for(const detail of result.details){
-              const song=appleById.get(detail.trackId);
-              if(song) detail.songUrl="https://music.apple.com/tw/album/"+song.albumId+"?i="+song.id;
+              const url=songUrl(detail.trackId);
+              if(url) detail.songUrl=url;
             }
           }
         }else fail(404,"没有此操作。");

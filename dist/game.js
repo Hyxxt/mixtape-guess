@@ -9,12 +9,13 @@ const roundSize = 10;
 const modes = {
   ranked: { label: "积分模式", start: "开始积分挑战", count: "total", hint: "听十秒陈奕迅原唱，猜得越快，得分越高。", mystery: "十秒猜歌挑战", board: "积分榜" },
   hot: { label: "热歌模式", start: "开始热歌挑战", count: "hot", hint: "从陈奕迅代表热歌中抽 10 首，可暂停、重听。", mystery: "陈奕迅热门歌曲", board: "热歌榜" },
-  jay: { label: "周杰伦专区", start: "开始周杰伦挑战", count: "jay", hint: "听十秒周杰伦原唱，从四个歌名中选出答案。", mystery: "周杰伦猜歌挑战", board: "周杰伦榜" },
-  xue: { label: "薛之谦专区", start: "开始薛之谦挑战", count: "xue", hint: "听十秒薛之谦原唱，从四个歌名中选出答案。", mystery: "薛之谦猜歌挑战", board: "薛之谦榜" }
+  jay: { label: "周杰伦专区", start: "开始周杰伦挑战", count: "jay", artist: "周杰伦", apple: "https://music.apple.com/cn/artist/300117743", hint: "听十秒周杰伦原唱，从四个歌名中选出答案。", mystery: "周杰伦猜歌挑战", board: "周杰伦榜" },
+  xue: { label: "薛之谦专区", start: "开始薛之谦挑战", count: "xue", artist: "薛之谦", apple: "https://music.apple.com/us/artist/160809474", hint: "听十秒薛之谦原唱，从四个歌名中选出答案。", mystery: "薛之谦猜歌挑战", board: "薛之谦榜" },
+  shan: { label: "单依纯专区", start: "开始单依纯挑战", count: "shan", artist: "单依纯", apple: "https://music.apple.com/cn/artist/1546181214", hint: "听十秒单依纯演唱，从四个歌名中选出答案。", mystery: "单依纯猜歌挑战", board: "单依纯榜" }
 };
 
 const requestedMode = new URLSearchParams(location.search).get("mode");
-let mode = ["jay", "xue"].includes(requestedMode) ? requestedMode : "ranked";
+let mode = (Object.hasOwn(modes, requestedMode) && modes[requestedMode].artist) ? requestedMode : "ranked";
 let phase = "home", nickname = "", question = null, clip = null;
 let score = 0, correctCount = 0, streak = 0, picked = null, progress = 0, startedAt = 0;
 let timer, rafId = 0, barIndex = 0, generation = 0, nextPrepared = null, controller = new AbortController();
@@ -26,9 +27,10 @@ let reviewPlayback;
 const reviewDuration = 2400;
 const autoAdvanceEnabled = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const isTimed = () => mode !== "hot";
-const artistStation = () => mode === "jay" || mode === "xue";
+const artistStation = () => Boolean(modes[mode].artist);
 const buttons = () => [...$("options").querySelectorAll("button")];
 const modeLabel = () => modes[mode].label;
+const recordingLabel = () => mode === "shan" ? "试听" : "原唱";
 
 function node(tag, value, className) {
   const item = document.createElement(tag);
@@ -247,16 +249,19 @@ function setModeUI() {
     $(id).classList.toggle("active", mode === id);
     $(id).setAttribute("aria-pressed", String(mode === id));
   }
-  const artist = mode === "xue" ? "薛之谦" : mode === "jay" ? "周杰伦" : "陈奕迅";
+  const config = modes[mode];
+  const artist = config.artist ?? "陈奕迅";
   document.body.classList.toggle("station-jay", mode === "jay");
   document.body.classList.toggle("station-xue", mode === "xue");
-  $("appleSource").href = mode === "xue" ? "https://music.apple.com/us/artist/160809474" : "https://music.apple.com/cn/artist/jay-chou/300117743";
+  document.body.classList.toggle("station-shan", mode === "shan");
+  if (config.apple) $("appleSource").href = config.apple;
   $("headline").textContent = artistStation() ? modeLabel() : artist + "专场";
-  $("stationEdition").textContent = artist + " · 原唱专场";
+  $("stationEdition").textContent = artist + (mode === "shan" ? " · 演唱专场" : " · 原唱专场");
   $("stationSticker").textContent = artist + " FM";
   $("stationFooter").replaceChildren(artist + "电台 ", node("b", "✳"));
   $("deezerSource").hidden = artistStation();
   $("appleSource").hidden = !artistStation();
+  $("playerLabel").textContent = recordingLabel() + "播放器";
   $("modeTitle").textContent = modeLabel();
   $("heroTagline").textContent = modes[mode].hint;
   $("startCta").textContent = startLabel();
@@ -411,7 +416,7 @@ function showQuestion(q) {
   newWave(q.index);
   $("mystery").textContent = "神秘曲目 " + pad(q.index + 1);
   $("status").textContent = "加载中";
-  $("feedback").textContent = "正在准备原唱，加载时间不计入作答。";
+  $("feedback").textContent = "正在准备" + recordingLabel() + "，加载时间不计入作答。";
   const list = q.choices.map((_, i) => {
     const b = node("button", null, "opt");
     b.type = "button";
@@ -421,7 +426,7 @@ function showQuestion(q) {
     return b;
   });
   $("options").replaceChildren(...list);
-  playControl("正在准备原唱…", "play", true);
+  playControl("正在准备" + recordingLabel() + "…", "play", true);
   skipControl("", true);
 }
 
@@ -494,8 +499,8 @@ async function prepareQuestion(q, preloaded, { replaced = false, canReplace = !r
 
 function readyMessage() {
   $("status").textContent = "就绪";
-  $("feedback").textContent = "原唱已就绪，点击播放。";
-  playControl("播放原唱", "play");
+  $("feedback").textContent = recordingLabel() + "已就绪，点击播放。";
+  playControl("播放" + recordingLabel(), "play");
   skipControl("", true);
 }
 
@@ -714,10 +719,10 @@ function finalAnswer(result) {
     : `本题 0 分，答案是《${result.name}》。`;
 
   const trackId = result.trackId;
-  if (Number.isSafeInteger(trackId)) {
+  if (result.songUrl || (!artistStation() && Number.isSafeInteger(trackId))) {
     const source = node("a", "听完整歌曲");
     source.className = "listenLink";
-    source.href = "https://www.deezer.com/track/" + trackId;
+    source.href = result.songUrl ?? "https://www.deezer.com/track/" + trackId;
     source.target = "_blank";
     source.rel = "noopener noreferrer";
     $("feedback").append(" ", source);
@@ -1094,10 +1099,7 @@ $("skipBtn").onclick = () => {
   else if (phase === "review") advance();
   else answer(-1);
 };
-$("ranked").onclick = () => chooseMode("ranked");
-$("hot").onclick = () => chooseMode("hot");
-$("xue").onclick = () => chooseMode("xue");
-$("jay").onclick = () => chooseMode("jay");
+for (const key of Object.keys(modes)) $(key).onclick = () => chooseMode(key);
 $("board").onclick = () => openUtility(() => showBoard(artistStation() ? mode : "ranked"));
 $("history").onclick = () => openUtility(showHistory);
 $("profile").onclick = () => openUtility(() => profileForm());
