@@ -268,7 +268,7 @@ test("hot rounds share player nicknames and keep independent progress and rankin
   } finally {Date.now=originalTime;}
 });
 
-const artistStations=["jay","xue","shan"];
+const artistStations=["jay","xue","shan","gem"];
 for(const station of artistStations) test(station+" rounds use their own songs and leaderboard with the competitive timing rules",async()=>{
   const DB=localDb(":memory:");
   const eason=Array.from({length:15},(_,i)=>({name:"Song "+i,id:i+1,offset:3,hot:true}));
@@ -277,7 +277,7 @@ for(const station of artistStations) test(station+" rounds use their own songs a
   const songs=catalogs[station];
   const byId=new Map(songs.map(song=>[song.id,song]));
   const names=new Set(songs.map(song=>song.name));
-  const api=createApi(eason,catalogs.jay,catalogs.xue,catalogs.shan);
+  const api=createApi(eason,catalogs.jay,catalogs.xue,catalogs.shan,catalogs.gem);
   const origin="https://quiz.example";
   let cookie="";
   const realNow=Date.now;

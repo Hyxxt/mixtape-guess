@@ -7,6 +7,7 @@ const HOT_VERSION = 3;
 const JAY_VERSION = 4;
 const XUE_VERSION = 5;
 const SHAN_VERSION = 6;
+const GEM_VERSION = 7;
 const SCORE_STEP_MS = 1000;
 const MAX_QUESTION_SCORE = 10;
 const MAX_NETWORK_CREDIT_MS = 200;
@@ -19,7 +20,7 @@ const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const COOKIE = "eason_player_v1";
 const previewCache = new Map();
 const previewPending = new Map();
-const usesCompetitiveScoring = version => version===POINTS_VERSION || version===JAY_VERSION || version===XUE_VERSION || version===SHAN_VERSION;
+const usesCompetitiveScoring = version => version===POINTS_VERSION || version===JAY_VERSION || version===XUE_VERSION || version===SHAN_VERSION || version===GEM_VERSION;
 class Problem extends Error {
   constructor(status, message) {super(message); this.status = status;}
 }
@@ -113,6 +114,7 @@ function scoreTable(version) {
   if(version===XUE_VERSION) return "xue_best";
   if(version===JAY_VERSION) return "jay_best";
   if(version===SHAN_VERSION) return "shan_best";
+  if(version===GEM_VERSION) return "gem_best";
   return version===FIVE_SECOND_VERSION ? "points_best" : "best";
 }
 function shanghaiWeekStart(timestamp) {
@@ -152,15 +154,16 @@ function trackVisit(db, request) {
   } catch {}
 }
 
-export function createApi(catalog, jayCatalog=[], xueCatalog=[], shanCatalog=[]) {
+export function createApi(catalog, jayCatalog=[], xueCatalog=[], shanCatalog=[], gemCatalog=[]) {
   const byId=new Map(catalog.map(s=>[s.id,s]));
-  const appleById=new Map([...jayCatalog,...xueCatalog,...shanCatalog].map(s=>[s.id,s]));
+  const appleById=new Map([...jayCatalog,...xueCatalog,...shanCatalog,...gemCatalog].map(s=>[s.id,s]));
   const modes=new Map([
     ["ranked",{pool:catalog,scoringVersion:POINTS_VERSION}],
     ["hot",{pool:catalog.filter(song=>song.hot===true),scoringVersion:HOT_VERSION}],
     ["jay",{pool:jayCatalog,scoringVersion:JAY_VERSION}],
     ["xue",{pool:xueCatalog,scoringVersion:XUE_VERSION}],
-    ["shan",{pool:shanCatalog,scoringVersion:SHAN_VERSION}]
+    ["shan",{pool:shanCatalog,scoringVersion:SHAN_VERSION}],
+    ["gem",{pool:gemCatalog,scoringVersion:GEM_VERSION}]
   ]);
   const playablePreview=id=>appleById.get(id)?.previewUrl ?? preview(id);
   const songUrl=id=>{

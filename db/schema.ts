@@ -34,6 +34,10 @@ export const shanBest = sqliteTable("shan_best", {
   owner:text("owner").primaryKey().references(()=>players.id), score:integer("score").notNull(),
   hits:integer("hits").notNull(), achieved:integer("achieved").notNull()
 }, t=>[index("shan_scores_sorted").on(t.score,t.hits,t.achieved)]);
+export const gemBest = sqliteTable("gem_best", {
+  owner:text("owner").primaryKey().references(()=>players.id), score:integer("score").notNull(),
+  hits:integer("hits").notNull(), achieved:integer("achieved").notNull()
+}, t=>[index("gem_scores_sorted").on(t.score,t.hits,t.achieved)]);
 export const weeklyBest = sqliteTable("weekly_best", {
   weekStart:integer("week_start").notNull(), owner:text("owner").notNull().references(()=>players.id),
   score:integer("score").notNull(), hits:integer("hits").notNull(), achieved:integer("achieved").notNull()

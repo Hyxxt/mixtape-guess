@@ -11,7 +11,8 @@ const modes = {
   hot: { label: "热歌模式", start: "开始热歌挑战", count: "hot", hint: "从陈奕迅代表热歌中抽 10 首，可暂停、重听。", mystery: "陈奕迅热门歌曲", board: "热歌榜" },
   jay: { label: "周杰伦专区", start: "开始周杰伦挑战", count: "jay", artist: "周杰伦", apple: "https://music.apple.com/cn/artist/300117743", hint: "听十秒周杰伦原唱，从四个歌名中选出答案。", mystery: "周杰伦猜歌挑战", board: "周杰伦榜" },
   xue: { label: "薛之谦专区", start: "开始薛之谦挑战", count: "xue", artist: "薛之谦", apple: "https://music.apple.com/us/artist/160809474", hint: "听十秒薛之谦原唱，从四个歌名中选出答案。", mystery: "薛之谦猜歌挑战", board: "薛之谦榜" },
-  shan: { label: "单依纯专区", start: "开始单依纯挑战", count: "shan", artist: "单依纯", apple: "https://music.apple.com/cn/artist/1546181214", hint: "听十秒单依纯演唱，从四个歌名中选出答案。", mystery: "单依纯猜歌挑战", board: "单依纯榜" }
+  shan: { label: "单依纯专区", start: "开始单依纯挑战", count: "shan", artist: "单依纯", apple: "https://music.apple.com/cn/artist/1546181214", hint: "听十秒单依纯演唱，从四个歌名中选出答案。", mystery: "单依纯猜歌挑战", board: "单依纯榜" },
+  gem: { label: "邓紫棋专区", start: "开始邓紫棋挑战", count: "gem", artist: "邓紫棋", apple: "https://music.apple.com/cn/artist/425208570", hint: "听十秒邓紫棋演唱，从四个歌名中选出答案。", mystery: "邓紫棋猜歌挑战", board: "邓紫棋榜" }
 };
 
 const requestedMode = new URLSearchParams(location.search).get("mode");
@@ -30,7 +31,7 @@ const isTimed = () => mode !== "hot";
 const artistStation = () => Boolean(modes[mode].artist);
 const buttons = () => [...$("options").querySelectorAll("button")];
 const modeLabel = () => modes[mode].label;
-const recordingLabel = () => mode === "shan" ? "试听" : "原唱";
+const recordingLabel = () => ["shan", "gem"].includes(mode) ? "试听" : "原唱";
 
 function node(tag, value, className) {
   const item = document.createElement(tag);
@@ -254,9 +255,10 @@ function setModeUI() {
   document.body.classList.toggle("station-jay", mode === "jay");
   document.body.classList.toggle("station-xue", mode === "xue");
   document.body.classList.toggle("station-shan", mode === "shan");
+  document.body.classList.toggle("station-gem", mode === "gem");
   if (config.apple) $("appleSource").href = config.apple;
   $("headline").textContent = artistStation() ? modeLabel() : artist + "专场";
-  $("stationEdition").textContent = artist + (mode === "shan" ? " · 演唱专场" : " · 原唱专场");
+  $("stationEdition").textContent = artist + (["shan", "gem"].includes(mode) ? " · 演唱专场" : " · 原唱专场");
   $("stationSticker").textContent = artist + " FM";
   $("stationFooter").replaceChildren(artist + "电台 ", node("b", "✳"));
   $("deezerSource").hidden = artistStation();
